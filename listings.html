@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <title>จำนวนที่พักตามเมือง · California Airbnb</title>
   <link rel="stylesheet" href="style.css">
+
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <!-- jsPDF + html2canvas -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- SheetJS สำหรับอ่านไฟล์ Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="layout">
@@ -27,7 +30,7 @@
       <div class="nav-label">เมนูหลัก</div>
       <a href="index.html" class="nav-link">
         <span class="icon">🏠</span>
-        <span>หน้าแรก</span>
+        <span>แดชบอร์ดรวม</span>
       </a>
       <a href="listings.html" class="nav-link active">
         <span class="icon">📊</span>
@@ -108,16 +111,25 @@
         </p>
       </section>
 
-      <!-- การ์ดใบที่ 2: ฟิลเตอร์เมือง → แสดงรายชื่อที่พัก -->
+      <!-- การ์ดใบที่ 2: ฟิลเตอร์เมือง → แสดงรายชื่อที่พัก (ดึงจาก Excel ทุกแถว) -->
       <section class="card">
         <div class="card-header-row">
           <div>
             <h2>รายละเอียดที่พักตามเมือง</h2>
+
             <div class="filter-row">
               <label for="cityFilterDetail">เลือกเมือง:</label>
-              <select id="cityFilterDetail">
-                <!-- JS จะเติม options ให้ -->
+              <select id="cityFilterDetail" disabled>
+                <option value="">กรุณาอัปโหลดไฟล์ก่อน</option>
               </select>
+            </div>
+
+            <div class="filter-row" style="margin-top:6px;">
+              <label for="excelFileInput">อัปโหลดไฟล์ Excel:</label>
+              <input type="file" id="excelFileInput" accept=".xlsx,.xls">
+            </div>
+            <div style="font-size:11px;opacity:0.8;margin-top:2px;">
+              รองรับไฟล์ <strong>Hotel.xlsx</strong> (ชีต California_airbnb (2)) หรือ <strong>CA.xlsx</strong> (dim/fact)
             </div>
           </div>
         </div>
@@ -141,8 +153,7 @@
         </div>
 
         <p class="note">
-          *ข้อมูลในตารางนี้เป็นตัวอย่างจากบางที่พักในแต่ละเมือง
-          หากต้องการใช้ข้อมูลจริงสามารถนำรายชื่อที่พักจาก Excel มาแทนในตัวแปร <code>cityDetailData</code> ได้
+          *เมื่ออัปโหลดไฟล์ Excel แล้ว ระบบจะแสดงรายชื่อที่พัก <strong>ทั้งหมดของเมืองนั้น ๆ</strong> ตามข้อมูลจริงในไฟล์
         </p>
       </section>
 
@@ -154,7 +165,7 @@
 </div>
 
 <script>
-  // ----------------- ข้อมูลสรุปจำนวนที่พัก แยกตามปี -----------------
+  // ----------------- ข้อมูลสรุปจำนวนที่พัก แยกตามปี (ตัวอย่าง) -----------------
   const listingsDataByYear = {
     all: [
       { city: 'los-angeles', listings: 25857, total_reviews: 1114372, avg_price: 261.57 },
@@ -252,46 +263,26 @@
     renderListings(yearFilterListings.value);
   });
 
-  // ----------------- ข้อมูลรายละเอียดที่พักแต่ละเมือง (ตัวอย่าง) -----------------
-  const cityDetailData = {
-    'los-angeles': [
-      { name: 'LA Downtown Studio near Metro', city: 'los-angeles', room_type: 'Entire studio', price: 230, rating: 4.2 },
-      { name: 'Cozy Room in Hollywood Hills', city: 'los-angeles', room_type: 'Private room', price: 120, rating: 4.5 },
-      { name: 'Beachfront Apartment Venice', city: 'los-angeles', room_type: 'Entire apartment', price: 310, rating: 4.7 }
-    ],
-    'san-diego': [
-      { name: 'Ocean View Condo San Diego', city: 'san-diego', room_type: 'Entire condo', price: 280, rating: 4.6 },
-      { name: 'Old Town Budget Room', city: 'san-diego', room_type: 'Private room', price: 95, rating: 4.1 }
-    ],
-    'san-francisco': [
-      { name: 'SF Downtown Loft near BART', city: 'san-francisco', room_type: 'Entire loft', price: 320, rating: 4.4 },
-      { name: 'Private Room in Mission District', city: 'san-francisco', room_type: 'Private room', price: 140, rating: 4.3 }
-    ],
-    'santa-clara-county': [
-      { name: 'Silicon Valley Tech Apartment', city: 'santa-clara-county', room_type: 'Entire apartment', price: 260, rating: 4.5 },
-      { name: 'Room near San Jose State', city: 'santa-clara-county', room_type: 'Private room', price: 110, rating: 4.0 }
-    ],
-    'oakland': [
-      { name: 'Lake Merritt View Flat', city: 'oakland', room_type: 'Entire home', price: 210, rating: 4.2 }
-    ],
-    'san-mateo-county': [
-      { name: 'Bay Area Family House', city: 'san-mateo-county', room_type: 'Entire home', price: 245, rating: 4.3 }
-    ],
-    'santa-cruz-county': [
-      { name: 'Santa Cruz Beach Cabin', city: 'santa-cruz-county', room_type: 'Entire cabin', price: 275, rating: 4.8 },
-      { name: 'Surf Studio near Boardwalk', city: 'santa-cruz-county', room_type: 'Entire studio', price: 220, rating: 4.6 }
-    ],
-    'pacific-grove': [
-      { name: 'Pacific Grove Ocean Cottage', city: 'pacific-grove', room_type: 'Entire cottage', price: 295, rating: 4.7 }
-    ]
-  };
-
-  const cityFilterDetail = document.getElementById('cityFilterDetail');
+  // ----------------- ส่วนรายละเอียดที่พักจาก Excel -----------------
+  let cityDetailData = {};   // จะถูกเติมหลังอ่านไฟล์
+  const cityFilterDetail   = document.getElementById('cityFilterDetail');
   const cityDetailTableBody = document.getElementById('cityDetailTableBody');
+  const excelFileInput     = document.getElementById('excelFileInput');
 
   function initCityFilterOptions() {
+    cityFilterDetail.innerHTML = '';
     const cities = Object.keys(cityDetailData);
-    cities.forEach(city => {
+    if (cities.length === 0) {
+      cityFilterDetail.disabled = true;
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'ไม่พบข้อมูลเมืองในไฟล์';
+      cityFilterDetail.appendChild(opt);
+      return;
+    }
+
+    cityFilterDetail.disabled = false;
+    cities.sort().forEach(city => {
       const opt = document.createElement('option');
       opt.value = city;
       opt.textContent = city;
@@ -304,26 +295,195 @@
     cityDetailTableBody.innerHTML = '';
 
     rows.forEach((d, idx) => {
+      const priceNum = Number(String(d.price).toString().replace(/[^0-9.\-]/g, '')) || 0;
+      const ratingNum = d.rating != null && d.rating !== '' && !isNaN(Number(d.rating))
+        ? Number(d.rating)
+        : null;
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${idx + 1}</td>
-        <td>${d.name}</td>
-        <td>${d.city}</td>
-        <td>${d.room_type}</td>
-        <td>${d.price.toFixed(2)}</td>
-        <td>${d.rating.toFixed(1)}</td>
+        <td>${d.name || '(ไม่ระบุชื่อ)'}</td>
+        <td>${d.city || ''}</td>
+        <td>${d.room_type || ''}</td>
+        <td>${priceNum.toFixed(2)}</td>
+        <td>${ratingNum != null ? ratingNum.toFixed(2) : '-'}</td>
       `;
       cityDetailTableBody.appendChild(tr);
     });
   }
 
-  initCityFilterOptions();
-  if (cityFilterDetail.options.length > 0) {
+  cityFilterDetail.addEventListener('change', () => {
+    if (!cityFilterDetail.value) return;
     renderCityDetail(cityFilterDetail.value);
+  });
+
+  // -------- Helper: แปลงแถว Excel -> cityDetailData (รวมทุกที่พัก ไม่จำกัดจำนวน) --------
+  function buildCityDetailFromFlatRows(rows, keys) {
+    keys = keys || {};
+    const cityKeyName   = keys.cityKey   || 'City';
+    const nameKeyName   = keys.nameKey   || 'name';
+    const roomKeyName   = keys.roomKey   || 'room_type';
+    const priceKeyName  = keys.priceKey  || 'price';
+    const ratingKeyName = keys.ratingKey || 'review_scores_rating';
+
+    const cityMap = {};
+
+    rows.forEach(row => {
+      const city =
+        (row[cityKeyName] ||
+         row.city ||
+         row.City ||
+         '').toString().trim();
+      if (!city) return; // ถ้าไม่มีชื่อเมือง ข้าม
+
+      const name =
+        row[nameKeyName] ||
+        row['Listing name'] ||
+        row['listing_name'] ||
+        row['ชื่อที่พัก'] ||
+        '(ไม่ระบุชื่อ)';
+
+      const room_type =
+        row[roomKeyName] ||
+        row['room type'] ||
+        row['room_type'] ||
+        '';
+
+      const rawPrice =
+        row[priceKeyName] ??
+        row['Price'] ??
+        row['ราคา'] ??
+        '';
+
+      const rawRating =
+        row[ratingKeyName] ??
+        row['rating'] ??
+        row['Rating'] ??
+        row['review_scores_rating'];
+
+      const price = String(rawPrice).trim() === ''
+        ? 0
+        : parseFloat(String(rawPrice).replace(/[^0-9.\-]/g, '')) || 0;
+
+      const rating = (rawRating != null && rawRating !== '' && !isNaN(Number(rawRating)))
+        ? Number(rawRating)
+        : null;
+
+      if (!cityMap[city]) cityMap[city] = [];
+      cityMap[city].push({
+        name,
+        city,
+        room_type,
+        price,
+        rating
+      });
+    });
+
+    return cityMap;
   }
 
-  cityFilterDetail.addEventListener('change', () => {
-    renderCityDetail(cityFilterDetail.value);
+  // ----------------- อ่านไฟล์ Excel แล้วอัปเดต cityDetailData (ทุกแถว) -----------------
+  excelFileInput.addEventListener('change', event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+
+      let newCityData = null;
+
+      // กรณี 1: Hotel.xlsx (มีชีต California_airbnb (2))
+      if (workbook.SheetNames.includes('California_airbnb (2)')) {
+        const ws = workbook.Sheets['California_airbnb (2)'];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        newCityData = buildCityDetailFromFlatRows(rows, {
+          nameKey: 'name',
+          cityKey: 'City',
+          roomKey: 'room_type',
+          priceKey: 'price',
+          ratingKey: 'review_scores_rating'
+        });
+      }
+      // กรณี 2: CA.xlsx (dim/fact)
+      else if (
+        workbook.SheetNames.includes('dim_listing') &&
+        workbook.SheetNames.includes('dim_location')
+      ) {
+        const listingRows  = XLSX.utils.sheet_to_json(workbook.Sheets['dim_listing'], { defval: '' });
+        const locationRows = XLSX.utils.sheet_to_json(workbook.Sheets['dim_location'], { defval: '' });
+        const snapshotRows = workbook.SheetNames.includes('fact_listing_snapshot')
+          ? XLSX.utils.sheet_to_json(workbook.Sheets['fact_listing_snapshot'], { defval: '' })
+          : [];
+        const reviewRows   = workbook.SheetNames.includes('fact_review_summary')
+          ? XLSX.utils.sheet_to_json(workbook.Sheets['fact_review_summary'], { defval: '' })
+          : [];
+
+        const locById = {};
+        locationRows.forEach(r => {
+          if (r.location_id != null) locById[String(r.location_id)] = r;
+        });
+
+        const snapByListing = {};
+        snapshotRows.forEach(r => {
+          const key = String(r.listing_id);
+          if (!snapByListing[key]) snapByListing[key] = r; // ใช้แถวแรกของ listing นั้น
+        });
+
+        const revByListing = {};
+        reviewRows.forEach(r => {
+          const key = String(r.listing_id);
+          if (!revByListing[key]) revByListing[key] = r;
+        });
+
+        const flat = listingRows.map(r => {
+          const loc  = locById[String(r.location_id)] || {};
+          const snap = snapByListing[String(r.listing_id)] || {};
+          const rev  = revByListing[String(r.listing_id)] || {};
+          return {
+            name: r.name,
+            City: loc.City,
+            room_type: r.room_type,
+            price: snap.price,
+            review_scores_rating: rev.review_scores_rating
+          };
+        });
+
+        newCityData = buildCityDetailFromFlatRows(flat, {
+          nameKey: 'name',
+          cityKey: 'City',
+          roomKey: 'room_type',
+          priceKey: 'price',
+          ratingKey: 'review_scores_rating'
+        });
+      }
+      // กรณี 3: ไฟล์อื่น ๆ → ใช้ชีตแรกและเดา column
+      else {
+        const ws   = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        newCityData = buildCityDetailFromFlatRows(rows);
+      }
+
+      if (!newCityData || Object.keys(newCityData).length === 0) {
+        alert('ไม่พบข้อมูลเมือง/ชื่อที่พักในไฟล์นี้ กรุณาตรวจสอบชื่อคอลัมน์ว่า City, name, room_type, price, review_scores_rating ฯลฯ');
+        return;
+      }
+
+      // ใช้ข้อมูลใหม่ทั้งหมด (ทุกที่พักทุกเมือง)
+      cityDetailData = newCityData;
+      initCityFilterOptions();
+
+      if (!cityFilterDetail.disabled && cityFilterDetail.value) {
+        renderCityDetail(cityFilterDetail.value);
+      } else if (!cityFilterDetail.disabled && cityFilterDetail.options.length > 0) {
+        cityFilterDetail.selectedIndex = 0;
+        renderCityDetail(cityFilterDetail.value);
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
   });
 
   // ----------------- ส่งออก PDF A4 แนวตั้ง (กราฟ + ทั้งสองตาราง) -----------------
@@ -345,19 +505,19 @@
     const pageHeight = pdf.internal.pageSize.getHeight();
 
     const margin = 8;
-    const availableWidth = pageWidth - margin * 2;
+    const availableWidth  = pageWidth  - margin * 2;
     const availableHeight = pageHeight - margin * 2;
 
-    let imgWidth = availableWidth;
+    let imgWidth  = availableWidth;
     let imgHeight = canvas.height * imgWidth / canvas.width;
 
     if (imgHeight > availableHeight) {
       const ratio = availableHeight / imgHeight;
       imgHeight = availableHeight;
-      imgWidth = imgWidth * ratio;
+      imgWidth  = imgWidth * ratio;
     }
 
-    const x = (pageWidth - imgWidth) / 2;
+    const x = (pageWidth  - imgWidth)  / 2;
     const y = (pageHeight - imgHeight) / 2; // จัดให้อยู่กลางกระดาษ
 
     pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
